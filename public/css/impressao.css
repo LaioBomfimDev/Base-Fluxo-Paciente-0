@@ -1,0 +1,99 @@
+@media print {
+    @page {
+        size: 58mm auto;
+        margin: 3mm;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    .print-area,
+    .print-area * {
+        visibility: visible;
+    }
+
+    .print-area {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 58mm;
+        font-family: 'Courier New', monospace;
+        text-align: center;
+        padding: 2mm;
+    }
+
+    .print-logo {
+        font-size: 14px;
+        font-weight: bold;
+        margin-bottom: 2mm;
+    }
+
+    .print-divider {
+        border-top: 1px dashed #000;
+        margin: 2mm 0;
+    }
+
+    .print-senha {
+        font-size: 48px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        margin: 3mm 0;
+        line-height: 1;
+    }
+
+    .print-nome {
+        font-size: 12px;
+        font-weight: bold;
+        margin-bottom: 1mm;
+        word-wrap: break-word;
+    }
+
+    .print-sala {
+        font-size: 14px;
+        font-weight: bold;
+        margin-bottom: 2mm;
+    }
+
+    .print-datetime {
+        font-size: 10px;
+        color: #555;
+        margin-bottom: 2mm;
+    }
+
+    .print-msg {
+        font-size: 10px;
+        font-style: italic;
+        margin-top: 3mm;
+        padding-top: 2mm;
+        border-top: 1px dashed #000;
+    }
+
+    /* Hide everything else */
+    .sidebar,
+    .main-content,
+    .sidebar-toggle,
+    .toast-container {
+        display: none !important;
+    }
+}
+
+/* 80mm variant */
+@media print and (min-width: 75mm) {
+    @page {
+        size: 80mm auto;
+        margin: 4mm;
+    }
+
+    .print-area {
+        width: 80mm;
+    }
+
+    .print-senha {
+        font-size: 56px;
+    }
+
+    .print-nome {
+        font-size: 14px;
+    }
+}

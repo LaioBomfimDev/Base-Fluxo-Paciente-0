@@ -1,0 +1,26 @@
+{
+  "name": "fluxo-paciente",
+  "version": "1.0.0",
+  "description": "Sistema de Gestão de Fluxo de Pacientes para Clínicas",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js"
+  },
+  "keywords": [
+    "clinic",
+    "patient",
+    "queue",
+    "management"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^12.6.2",
+    "dotenv": "^17.2.4",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "multer": "^2.0.2",
+    "node-cron": "^4.2.1",
+    "socket.io": "^4.8.3"
+  }
+}

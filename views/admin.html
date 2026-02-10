@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FluxoPaciente - Admin</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/impressao.css">
+</head>
+
+<body>
+    <button class="sidebar-toggle" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">🏥 FluxoPaciente</div>
+                <div class="user-info">Logado como: <strong id="currentUser">---</strong></div>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="nav-section">Recepção</div>
+                <button class="nav-item active" data-section="cadastro">
+                    <span class="nav-icon">📋</span> Cadastrar Paciente
+                </button>
+                <button class="nav-item" data-section="fila">
+                    <span class="nav-icon">📢</span> Fila de Espera
+                    <span class="nav-badge" id="badgeAguardando">0</span>
+                </button>
+
+                <div class="nav-section">Administração</div>
+                <button class="nav-item" data-section="dashboard">
+                    <span class="nav-icon">📊</span> Dashboard
+                </button>
+                <button class="nav-item" data-section="salas">
+                    <span class="nav-icon">🚪</span> Salas
+                </button>
+                <button class="nav-item" data-section="slides">
+                    <span class="nav-icon">🖼️</span> Slides TV
+                </button>
+                <button class="nav-item" data-section="relatorios">
+                    <span class="nav-icon">📈</span> Relatórios
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="nav-item" onclick="logout()">
+                    <span class="nav-icon">🚪</span> Sair
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- ==================== CADASTRO ==================== -->
+            <section id="sec-cadastro" class="section active">
+                <div class="page-header">
+                    <h1>📋 Cadastrar Paciente</h1>
+                </div>
+                <div class="cadastro-wrapper">
+                    <div class="card">
+                        <div class="card-body">
+                            <form id="formCadastro" onsubmit="cadastrarPaciente(event)">
+                                <div class="form-group">
+                                    <label for="nomePaciente">Nome Completo *</label>
+                                    <input type="text" id="nomePaciente" class="form-control"
+                                        placeholder="Nome do paciente" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="salaPaciente">Sala / Consultório *</label>
+                                    <select id="salaPaciente" class="form-control" required>
+                                        <option value="">Selecione a sala...</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-lg" style="width:100%">
+                                    🎫 Gerar Ficha
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="ficha-preview" id="fichaPreview">
+                        <div style="color:var(--text-muted)">
+                            <div style="font-size:48px">🎫</div>
+                            <p>A ficha aparecerá aqui após o cadastro</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== FILA ==================== -->
+            <section id="sec-fila" class="section">
+                <div class="page-header">
+                    <h1>📢 Fila de Espera</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-success" onclick="chamarProximo()">📢 Chamar Próximo</button>
+                        <button class="btn btn-warning" onclick="rechamarUltimo()">🔄 Rechamar Último</button>
+                        <button class="btn btn-danger btn-sm" onclick="resetarSenhas()">🗑️ Resetar</button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <select id="filaSalaFilter" class="form-control" style="width:auto;min-width:180px"
+                        onchange="loadFila()">
+                        <option value="">Todas as Salas</option>
+                    </select>
+                    <select id="filaStatusFilter" class="form-control" style="width:auto;min-width:150px"
+                        onchange="loadFila()">
+                        <option value="">Todos</option>
+                        <option value="aguardando">Aguardando</option>
+                        <option value="chamado">Chamado</option>
+                        <option value="atendido">Atendido</option>
+                    </select>
+                </div>
+
+                <div class="fila-grid" id="filaGrid">
+                    <p class="text-muted text-center">Carregando...</p>
+                </div>
+            </section>
+
+            <!-- ==================== DASHBOARD ==================== -->
+            <section id="sec-dashboard" class="section">
+                <div class="page-header">
+                    <h1>📊 Dashboard do Dia</h1>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:var(--primary-light)">📋</div>
+                        <div class="stat-value" id="statTotal">0</div>
+                        <div class="stat-label">Total de Fichas Hoje</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:var(--info-bg)">⏳</div>
+                        <div class="stat-value" id="statAguardando">0</div>
+                        <div class="stat-label">Aguardando</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:var(--success-bg)">✅</div>
+                        <div class="stat-value" id="statAtendidos">0</div>
+                        <div class="stat-label">Atendidos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:var(--warning-bg)">⏱️</div>
+                        <div class="stat-value" id="statTempo">0 min</div>
+                        <div class="stat-label">Tempo Médio de Espera</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Pacientes por Sala</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="bar-chart" id="chartSalas">
+                            <p class="text-muted">Nenhum dado para exibir</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SALAS ==================== -->
+            <section id="sec-salas" class="section">
+                <div class="page-header">
+                    <h1>🚪 Gerenciar Salas</h1>
+                    <button class="btn btn-primary" onclick="openSalaModal()">+ Nova Sala</button>
+                </div>
+
+                <div class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>Descrição</th>
+                                    <th>Status</th>
+                                    <th>Aguardando</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="salasTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDES ==================== -->
+            <section id="sec-slides" class="section">
+                <div class="page-header">
+                    <h1>🖼️ Slides da TV</h1>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label><strong>📝 Mensagem do Rodapé da TV</strong></label>
+                            <div style="display:flex;gap:12px;align-items:center">
+                                <input type="text" id="mensagemTvInput" class="form-control"
+                                    placeholder="Ex: Aguarde ser chamado • Horário: 08:00 às 18:00" style="flex:1">
+                                <button class="btn btn-primary" onclick="salvarMensagemTv()">Salvar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <div class="drop-zone" id="dropZone">
+                            <div class="drop-icon">📁</div>
+                            <div class="drop-text">Arraste imagens ou vídeos aqui, ou clique para selecionar</div>
+                            <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none">
+                        </div>
+
+                        <div class="youtube-form">
+                            <input type="text" id="youtubeUrl" class="form-control"
+                                placeholder="Cole o link do YouTube (vídeo, live ou playlist)">
+                            <input type="text" id="youtubeTitulo" class="form-control" placeholder="Título (opcional)"
+                                style="max-width:200px">
+                            <button class="btn btn-danger" onclick="addYoutubeSlide()">▶️ Adicionar</button>
+                        </div>
+
+                        <div class="slides-grid" id="slidesGrid">
+                            <p class="text-muted">Nenhum slide cadastrado</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== RELATÓRIOS ==================== -->
+            <section id="sec-relatorios" class="section">
+                <div class="page-header">
+                    <h1>📈 Relatórios</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-success" onclick="exportCSV()">📥 Exportar CSV</button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <input type="text" id="relBusca" class="form-control search-input"
+                        placeholder="🔍 Buscar por nome ou senha..." oninput="loadRelatorio()">
+                    <select id="relSala" class="form-control" style="width:auto;min-width:150px"
+                        onchange="loadRelatorio()">
+                        <option value="">Todas as Salas</option>
+                    </select>
+                    <select id="relStatus" class="form-control" style="width:auto;min-width:150px"
+                        onchange="loadRelatorio()">
+                        <option value="todos">Todos</option>
+                        <option value="aguardando">Aguardando</option>
+                        <option value="chamado">Chamado</option>
+                        <option value="atendido">Atendido</option>
+                    </select>
+                </div>
+
+                <div class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Senha</th>
+                                    <th>Nome</th>
+                                    <th>Sala</th>
+                                    <th>Status</th>
+                                    <th>Cadastro</th>
+                                    <th>Chamada</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="relatorioTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Print Area (hidden until print) -->
+    <div class="print-area" id="printArea">
+        <div class="print-logo" id="printClinica">Clínica FluxoPaciente</div>
+        <div class="print-divider"></div>
+        <div class="print-senha" id="printSenha">---</div>
+        <div class="print-nome" id="printNome">---</div>
+        <div class="print-sala" id="printSala">---</div>
+        <div class="print-divider"></div>
+        <div class="print-datetime" id="printData">---</div>
+        <div class="print-msg">Aguarde ser chamado</div>
+    </div>
+
+    <!-- Modal Sala -->
+    <div class="modal-overlay" id="modalSala">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalSalaTitle">Nova Sala</h3>
+                <button class="modal-close" onclick="closeModal('modalSala')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="formSala" onsubmit="salvarSala(event)">
+                    <input type="hidden" id="salaEditId">
+                    <div class="form-group">
+                        <label>Nome da Sala *</label>
+                        <input type="text" id="salaNome" class="form-control" placeholder="Ex: Consultório 1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Descrição</label>
+                        <input type="text" id="salaDescricao" class="form-control"
+                            placeholder="Ex: Dr. João - Clínico Geral">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('modalSala')">Cancelar</button>
+                <button class="btn btn-primary"
+                    onclick="document.getElementById('formSala').requestSubmit()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/admin.js"></script>
+</body>
+
+</html>

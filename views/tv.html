@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FluxoPaciente - TV</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/tv.css">
+</head>
+
+<body>
+    <div class="tv-container">
+        <div class="header-area">
+            <div class="clinica-info" id="tvClinicaName">🏥 Clínica FluxoPaciente</div>
+            <div class="clock" id="tvClock">
+                <div class="clock-greeting">---</div>
+                <div class="clock-date">---</div>
+            </div>
+        </div>
+
+        <div class="main-content-area">
+            <!-- Media Carousel (Left) -->
+            <div class="carousel-area" id="carouselArea">
+                <div class="carousel-content" id="carouselContent">
+                    <!-- Slides will be injected here -->
+                    <div class="slide active">
+                        <div class="placeholder-slide">
+                            <h1>Bem-vindo</h1>
+                            <p>Aguarde ser chamado pelo painel</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Call Info (Right) -->
+            <div class="chamada-area">
+                <div class="chamada-atual" id="chamadaAtualBox">
+                    <div class="label">SENHA ATUAL</div>
+                    <div class="senha" id="tvSenha">---</div>
+                    <div class="sala" id="tvSala">---</div>
+                    <div class="nome-paciente" id="tvNome">Aguarde...</div>
+                </div>
+
+                <div class="historico-area">
+                    <div class="label">ÚLTIMAS CHAMADAS</div>
+                    <div class="historico-list" id="tvHistorico">
+                        <!-- History items will be injected here -->
+                        <div class="historico-item empty">---</div>
+                        <div class="historico-item empty">---</div>
+                        <div class="historico-item empty">---</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-area">
+            <marquee id="tvMensagem" scrollamount="5">Aguarde ser chamado • Mantenha o silêncio • Horário de
+                atendimento: 08:00 às 18:00</marquee>
+        </div>
+    </div>
+
+    <audio id="audioAlert" src="/sounds/beep.wav" preload="auto"></audio>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/tv.js"></script>
+</body>
+
+</html>
