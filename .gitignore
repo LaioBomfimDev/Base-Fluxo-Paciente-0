@@ -1,7 +1,10 @@
 node_modules/
 fluxo_paciente.db
+fluxo_paciente.db-shm
+fluxo_paciente.db-wal
 .env
 uploads/
 *.log
 antigravity-kit/
 .agent/
+generate_beep.*
