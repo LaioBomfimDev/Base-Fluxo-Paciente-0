@@ -92,6 +92,17 @@ function initTables() {
     CREATE INDEX IF NOT EXISTS idx_pacientes_status ON pacientes(status);
     CREATE INDEX IF NOT EXISTS idx_pacientes_sala ON pacientes(sala_id);
     CREATE INDEX IF NOT EXISTS idx_slides_ordem ON slides(ordem);
+    CREATE INDEX IF NOT EXISTS idx_pacientes_sala ON pacientes(sala_id);
+    CREATE INDEX IF NOT EXISTS idx_slides_ordem ON slides(ordem);
+
+    -- Tabela de aceites de alerta de licença (para exibir aviso 1x por mês)
+    CREATE TABLE IF NOT EXISTS aceites_licenca (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      mes_referencia VARCHAR(7) NOT NULL, -- Formato: YYYY-MM
+      data_aceite DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES usuarios(id)
+    );
   `);
 
   // Migração: adiciona coluna 'mudo' se não existir (compatibilidade legada)

@@ -16,7 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
     loadDashboard();
     loadSlides();
     loadRelatorio();
+    loadRelatorio();
     loadMensagemTv();
+    checkLicenseWarning(); // Verifica aviso mensal
 });
 
 // ========== AUTH ==========
@@ -59,6 +61,11 @@ function applyPermissions(role) {
         const configCard = document.getElementById('configClinicaCard');
         if (configCard) configCard.style.display = 'none';
     }
+
+    if (role === 'master') {
+        const navLicenca = document.getElementById('navLicenca');
+        if (navLicenca) navLicenca.style.display = 'flex';
+    }
 }
 
 async function logout() {
@@ -96,6 +103,37 @@ function switchSection(section) {
     if (section === 'relatorios') loadRelatorio();
     if (section === 'slides') { loadSlides(); loadMensagemTv(); }
     if (section === 'salas') loadSalas();
+    if (section === 'licenca') loadLicenseInfo();
+}
+
+// ========== LICENÇA ==========
+async function loadLicenseInfo() {
+    // Como não criamos um endpoint específico GET para ler dados da licença (segurança),
+    // vamos deixar apenas os campos de update. 
+    // Futuramente poderíamos criar um GET /api/configuracoes/licenca-info
+    document.getElementById('licClient').textContent = 'Protegido';
+    document.getElementById('licExpiration').textContent = 'Verifique no Server Log';
+}
+
+async function updateLicense() {
+    const key = document.getElementById('licenseKeyInput').value.trim();
+    if (!key) return toast('Cole a chave da licença!', 'error');
+
+    try {
+        const res = await fetch('/api/configuracoes/licenca', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ licenseKey: key })
+        });
+        const data = await res.json();
+
+        if (data.error) throw new Error(data.error);
+
+        toast('Licença atualizada com sucesso!', 'success');
+        document.getElementById('licenseKeyInput').value = '';
+    } catch (err) {
+        toast(err.message, 'error');
+    }
 }
 
 // ========== SALAS ==========
@@ -832,8 +870,44 @@ socket.on('nova-chamada', (data) => {
     loadFila();
 });
 
-socket.on('atualizar-slides', () => {
-    loadSlides();
+
+// ========== LICENSE WARNING ==========
+async function checkLicenseWarning() {
+    try {
+        const res = await fetch('/api/auth/license-warning');
+        const data = await res.json();
+
+        if (data.showWarning) {
+            document.getElementById('warnClient').textContent = data.clientName;
+            document.getElementById('warnDate').textContent = new Date(data.expirationDate).toLocaleDateString('pt-BR');
+            document.getElementById('warnMonths').textContent = data.monthsRemaining;
+
+            // Mostra o modal com flexbox para centralizar
+            const modal = document.getElementById('modalLicenseWarning');
+            if (modal) {
+                modal.style.display = 'flex';
+            }
+        }
+    } catch (err) {
+        console.error('Erro ao verificar aviso de licença:', err);
+    }
+}
+
+async function acceptLicenseWarning() {
+    try {
+        const res = await fetch('/api/auth/license-warning', { method: 'POST' });
+        const data = await res.json();
+
+        if (data.success) {
+            document.getElementById('modalLicenseWarning').style.display = 'none';
+        } else {
+            alert('Erro ao registrar aceite. Tente novamente.');
+        }
+    } catch (err) {
+        alert('Erro de conexão.');
+    }
+}
+loadSlides();
 });
 
 // ========== UTILS ==========

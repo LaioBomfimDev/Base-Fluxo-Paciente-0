@@ -19,6 +19,7 @@ const session = require('express-session');
 const path = require('path');
 const cron = require('node-cron');
 const { getDb, resetSenhasDiarias, limparDadosAntigos } = require('./database');
+const { verifyLicense } = require('./licenseUtils');
 
 // Cria a aplicação Express e o servidor HTTP
 const app = express();
@@ -32,6 +33,52 @@ const RETENTION_MONTHS = parseInt(process.env.DATA_RETENTION_MONTHS) || 6; // Me
 
 // Inicializa o banco de dados (cria tabelas e dados iniciais se necessário)
 getDb();
+
+// Verifica a licença na inicialização
+let licenseStatus = verifyLicense();
+console.log(`🔑 Status da Licença: ${licenseStatus.valid ? 'VÁLIDA' : 'INVÁLIDA'} - ${licenseStatus.message}`);
+if (licenseStatus.valid) {
+    console.log(`   Cliente: ${licenseStatus.data.client} | Expira em: ${licenseStatus.data.expiration}`);
+}
+
+// Middleware global para verificar licença em cada requisição
+app.use((req, res, next) => {
+    // Atualiza status (caso o arquivo tenha mudado)
+    licenseStatus = verifyLicense();
+
+    // Se válida, segue normal
+    if (licenseStatus.valid) return next();
+
+    // Se inválida, permite apenas:
+    // 1. Arquivos estáticos (CSS, JS)
+    // 2. Página de Login e Admin (para permitir atualizar a licença)
+    // 3. API de Auth e Configurações (para fazer login e subir nova chave)
+    const allowedPaths = [
+        '/login', '/admin', '/css', '/js', '/sounds', '/images',
+        '/api/auth', '/api/configuracoes'
+    ];
+
+    const isAllowed = allowedPaths.some(p => req.path.startsWith(p));
+
+    if (isAllowed) return next();
+
+    // Se for requisição de API não permitida
+    if (req.path.startsWith('/api/')) {
+        return res.status(403).json({
+            error: 'Licença expirada ou inválida. Contate o suporte.',
+            licenseError: true
+        });
+    }
+
+    // Se for página da TV ou outras rotas, exibe erro (pode criar tv-blocked.html se quiser)
+    res.status(403).send(`
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#000;color:#ef4444;font-family:sans-serif;text-align:center">
+            <h1 style="font-size:48px;margin-bottom:20px">⚠️ SISTEMA BLOQUEADO</h1>
+            <p style="font-size:24px;color:#fff">A licença de uso expirou ou é inválida.</p>
+            <p style="font-size:18px;color:#9ca3af;margin-top:20px">Entre em contato com o suporte técnico para regularizar.</p>
+        </div>
+    `);
+});
 
 // ========== MIDDLEWARES ==========
 

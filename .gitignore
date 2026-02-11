@@ -8,3 +8,7 @@ uploads/
 antigravity-kit/
 .agent/
 generate_beep.*
+
+license.key
+test_output.txt
+verification_log.txt

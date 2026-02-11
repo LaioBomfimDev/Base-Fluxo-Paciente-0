@@ -14,6 +14,7 @@
 
 const router = require('express').Router();
 const { getDb } = require('../database');
+const { updateLicense } = require('../licenseUtils');
 
 /**
  * GET /api/configuracoes
@@ -73,6 +74,33 @@ router.put('/', (req, res) => {
     if (io) io.emit('atualizar-slides');
 
     res.json({ success: true });
+});
+
+/**
+ * POST /api/configuracoes/licenca
+ * Atualiza a chave de licença do sistema.
+ * Restrito ao usuário MASTER.
+ */
+router.post('/licenca', (req, res) => {
+    const role = req.session.role;
+
+    // Apenas Master pode atualizar licença
+    if (role !== 'master') {
+        return res.status(403).json({ error: 'Apenas o Administrador Master pode gerenciar a licença.' });
+    }
+
+    const { licenseKey } = req.body;
+    if (!licenseKey) {
+        return res.status(400).json({ error: 'Chave de licença não fornecida.' });
+    }
+
+    const result = updateLicense(licenseKey);
+
+    if (result.success) {
+        res.json({ success: true, message: 'Licença atualizada com sucesso!' });
+    } else {
+        res.status(400).json({ error: result.error || 'Falha ao atualizar licença.' });
+    }
 });
 
 module.exports = router;

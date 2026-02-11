@@ -43,6 +43,9 @@
                 <button class="nav-item nav-admin" data-section="relatorios">
                     <span class="nav-icon">📈</span> Relatórios
                 </button>
+                <button class="nav-item nav-admin" data-section="licenca" id="navLicenca" style="display:none">
+                    <span class="nav-icon">🔑</span> Licença
+                </button>
             </nav>
             <div class="sidebar-footer">
                 <button class="nav-item" onclick="logout()">
@@ -296,6 +299,41 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ==================== LICENÇA ==================== -->
+            <section id="sec-licenca" class="section">
+                <div class="page-header">
+                    <h1>🔑 Gerenciamento de Licença</h1>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Status da Licença</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="stat-card" style="max-width: 400px; margin-bottom: 20px;">
+                            <div class="stat-icon" style="background:var(--primary-light)">📅</div>
+                            <div class="stat-value" id="licClient">---</div>
+                            <div class="stat-label">Cliente Licenciado</div>
+                            <div class="stat-label" id="licExpiration" style="margin-top:5px; font-weight:bold">Vence
+                                em: ---</div>
+                        </div>
+
+                        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+
+                        <h3>Renovar Licença</h3>
+                        <p class="text-muted" style="margin-bottom:15px">Cole abaixo a nova chave de licença fornecida
+                            pelo suporte.</p>
+
+                        <div class="form-group">
+                            <label>Nova Chave de Licença</label>
+                            <textarea id="licenseKeyInput" class="form-control" rows="4"
+                                placeholder="Cole a chave aqui..."></textarea>
+                        </div>
+                        <button class="btn btn-primary" onclick="updateLicense()">Atualizar Licença</button>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -309,6 +347,36 @@
         <div class="print-divider"></div>
         <div class="print-datetime" id="printData">---</div>
         <div class="print-msg">Aguarde ser chamado</div>
+    </div>
+
+    <!-- Modal de Aviso de Licença (Bloqueante) -->
+    <div id="modalLicenseWarning" class="modal-overlay"
+        style="z-index: 9999; display: none; align-items: center; justify-content: center;">
+        <div class="modal-content" style="max-width: 500px; text-align: center;">
+            <div style="font-size: 48px; margin-bottom: 20px;">📅</div>
+            <h2 style="margin-bottom: 15px;">Aviso de Licença</h2>
+
+            <p style="font-size: 16px; margin-bottom: 20px; color: #555;">
+                Olá! Este é um lembrete mensal sobre a validade da sua licença de uso.
+            </p>
+
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 25px; text-align: left;">
+                <p><strong>Cliente:</strong> <span id="warnClient">---</span></p>
+                <p><strong>Expira em:</strong> <span id="warnDate">---</span></p>
+                <p style="margin-top: 10px; font-size: 18px; color: var(--primary);">
+                    Restam aproximadamente <strong><span id="warnMonths">---</span> meses</strong>
+                </p>
+            </div>
+
+            <p style="font-size: 14px; color: #777; margin-bottom: 25px;">
+                Para continuar acessando o sistema neste mês, confirme que está ciente do prazo de validade.
+            </p>
+
+            <button class="btn btn-primary" onclick="acceptLicenseWarning()"
+                style="width: 100%; padding: 12px; font-size: 16px;">
+                ✅ Estou ciente e aceito continuar
+            </button>
+        </div>
     </div>
 
     <!-- Modal Sala -->
