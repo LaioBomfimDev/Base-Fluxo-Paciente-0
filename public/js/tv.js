@@ -1,32 +1,56 @@
-// ==========================================
-// FluxoPaciente - TV Logic (v2 - public API)
-// ==========================================
+/**
+ * ============================================
+ *  TV — Lógica do Painel da TV (Recepção)
+ * ============================================
+ * 
+ * Controla a exibição da TV da recepção:
+ * - Relógio com saudação em tempo real
+ * - Carrossel de slides (imagens, vídeos, YouTube)
+ * - Exibição de chamadas de pacientes
+ * - Alerta sonoro + síntese de voz ao chamar paciente
+ * - Comunicação em tempo real via Socket.IO
+ * 
+ * Todas as APIs usadas aqui são públicas (não requerem autenticação).
+ */
 
-const socket = io();
-let currentSlides = [];
-let currentSlideIndex = 0;
-let slideInterval = null;
-let slideDuration = 5000;
-let configs = {};
+const socket = io();               // Conexão Socket.IO com o servidor
+let currentSlides = [];             // Lista de slides carregados
+let currentSlideIndex = 0;          // Índice do slide ativo no carrossel
+let slideInterval = null;           // Timer do próximo slide
+let slideDuration = 5000;           // Duração padrão de cada slide (ms)
+let configs = {};                   // Configurações do sistema (nome da clínica, mensagem, etc.)
+let lastCallId = null;              // ID da última chamada exibida (evita repetir o áudio)
 
-// ========== INIT ==========
+// ========== INICIALIZAÇÃO ==========
+
 document.addEventListener('DOMContentLoaded', () => {
-    loadTvState();
-    loadSlides();
-    startClock();
-    setupSocket();
+    loadTvState();   // Carrega estado inicial (chamada atual, histórico, configs)
+    loadSlides();    // Carrega os slides do carrossel
+    startClock();    // Inicia o relógio
+    setupSocket();   // Configura eventos do Socket.IO
 
-    // Enable audio on first interaction (browser policy)
+    // Habilita áudio e síntese de voz após o primeiro clique do usuário
+    // (necessário por política de autoplay dos navegadores modernos)
     document.body.addEventListener('click', () => {
         const audio = document.getElementById('audioAlert');
         if (audio) {
             audio.muted = false;
             audio.play().catch(() => { });
         }
+        // "Aquece" a síntese de voz para funcionar nas próximas chamadas
+        const warmUp = new SpeechSynthesisUtterance('');
+        warmUp.volume = 0;
+        window.speechSynthesis.speak(warmUp);
     }, { once: true });
 });
 
-// ========== CLOCK ==========
+// ========== RELÓGIO ==========
+
+/**
+ * Inicia o relógio da TV com saudação (Bom dia/Boa tarde/Boa noite),
+ * data completa e hora atualizada a cada segundo.
+ * Também faz refresh periódico do estado a cada 30 segundos.
+ */
 function startClock() {
     const clockEl = document.getElementById('tvClock');
     const dias = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -38,55 +62,81 @@ function startClock() {
         const m = String(now.getMinutes()).padStart(2, '0');
         const hora = `${String(h).padStart(2, '0')}:${m}`;
 
+        // Define a saudação com base no horário
         const saudacao = h < 12 ? 'Bom dia' : (h < 18 ? 'Boa tarde' : 'Boa noite');
         const dia = dias[now.getDay()];
         const numDia = now.getDate();
         const mes = meses[now.getMonth()];
         const ano = now.getFullYear();
 
-        clockEl.querySelector('.clock-greeting').textContent = saudacao;
+        clockEl.querySelector('.clock-greeting').textContent = `${saudacao} •`;
         clockEl.querySelector('.clock-date').textContent = `${dia}, ${numDia} de ${mes} de ${ano}, às ${hora}`;
     }
     update();
-    setInterval(update, 1000);
+    setInterval(update, 1000); // Atualiza a cada segundo
 
-    // Periodic state refresh (safety net)
+    // Refresh de segurança: recarrega o estado da TV a cada 30 segundos
     setInterval(() => loadTvState(), 30000);
 }
 
-// ========== SOCKET ==========
+// ========== SOCKET.IO — EVENTOS EM TEMPO REAL ==========
+
+/**
+ * Configura os listeners de eventos do Socket.IO para
+ * receber chamadas, atualizações de slides e configs.
+ */
 function setupSocket() {
     socket.on('connect', () => {
         console.log('TV Conectada ao servidor');
     });
 
+    // Evento: nova chamada de paciente
     socket.on('nova-chamada', (data) => {
-        updateMainCall(data);
-        playAlert();
-        // Refresh history from server
-        fetchHistory();
+        updateMainCall(data);              // Atualiza o display principal
+        playAlert(data.paciente, data.sala); // Toca o alerta sonoro + voz
+        fetchHistory();                    // Recarrega o histórico
+
+        // Previne que o loadTvState toque o áudio novamente para a mesma chamada
+        lastCallId = '__just_played__';
+        setTimeout(() => {
+            const currentSenha = document.getElementById('tvSenha')?.textContent;
+            const currentNome = document.getElementById('tvNome')?.textContent;
+            lastCallId = `${currentSenha}_${currentNome}`;
+        }, 3000);
     });
 
+    // Evento: atualização do painel (novo paciente cadastrado, status alterado, etc.)
     socket.on('atualizar-painel', () => {
         loadTvState();
     });
 
+    // Evento: slides foram alterados no admin
     socket.on('atualizar-slides', () => {
         loadSlides();
     });
 
+    // Evento: configurações da TV foram alteradas (nome da clínica, mensagem, etc.)
     socket.on('atualizar-tv-config', () => {
         loadTvState();
     });
 }
 
-// ========== STATE (public API — no auth) ==========
+// ========== ESTADO DA TV (API pública, sem autenticação) ==========
+
+/**
+ * Carrega o estado completo da TV do servidor:
+ * - Configurações (nome da clínica, mensagem, tempo de slide)
+ * - Chamada atual (paciente sendo atendido)
+ * - Histórico das últimas 3 chamadas
+ * 
+ * Se detectar uma nova chamada que ainda não foi tocada, reproduz o áudio.
+ */
 async function loadTvState() {
     try {
         const res = await fetch('/api/tv/estado');
         const data = await res.json();
 
-        // Configs
+        // Aplica configurações
         if (data.configs) {
             configs = data.configs;
             if (configs.nome_clinica) {
@@ -100,15 +150,22 @@ async function loadTvState() {
             }
         }
 
-        // Current call (sync on page load)
+        // Exibe a chamada atual (sincroniza ao abrir a página ou ao reconectar)
         if (data.chamadaAtual) {
             const p = data.chamadaAtual;
             document.getElementById('tvSenha').textContent = p.senha;
             document.getElementById('tvSala').textContent = p.sala_nome || '---';
             document.getElementById('tvNome').textContent = p.nome;
+
+            // Se é uma chamada nova (não tocada pelo evento 'nova-chamada'), toca o áudio
+            const callKey = `${p.senha}_${p.nome}`;
+            if (lastCallId !== '__just_played__' && callKey !== lastCallId) {
+                lastCallId = callKey;
+                playAlert(p.nome, p.sala_nome);
+            }
         }
 
-        // History
+        // Renderiza o histórico de chamadas
         renderHistory(data.historico || []);
 
     } catch (err) {
@@ -116,6 +173,9 @@ async function loadTvState() {
     }
 }
 
+/**
+ * Busca o histórico atualizado do servidor (chamado após nova chamada).
+ */
 async function fetchHistory() {
     try {
         const res = await fetch('/api/tv/estado');
@@ -126,10 +186,18 @@ async function fetchHistory() {
     }
 }
 
+/**
+ * Renderiza a lista de "Últimas Chamadas" no painel lateral.
+ * Sempre exibe exatamente 3 slots (preenchidos ou vazios).
+ * @param {Array} historico - Array de { senha, nome, sala_nome }
+ */
 function renderHistory(historico) {
     const container = document.getElementById('tvHistorico');
 
-    if (historico.length === 0) {
+    // Limita a 3 itens no máximo
+    const items = historico.slice(0, 3);
+
+    if (items.length === 0) {
         container.innerHTML = `
             <div class="historico-item empty">---</div>
             <div class="historico-item empty">---</div>
@@ -138,7 +206,8 @@ function renderHistory(historico) {
         return;
     }
 
-    container.innerHTML = historico.map(p => `
+    // Renderiza os itens do histórico
+    container.innerHTML = items.map(p => `
         <div class="historico-item">
             <span class="h-senha">${p.senha}</span>
             <span class="h-nome">${p.nome || ''}</span>
@@ -146,13 +215,19 @@ function renderHistory(historico) {
         </div>
     `).join('');
 
-    // Fill remaining slots if < 3
+    // Preenche os slots restantes (se menos de 3 chamadas)
     while (container.children.length < 3) {
         container.innerHTML += `<div class="historico-item empty">---</div>`;
     }
 }
 
-// ========== CALL DISPLAY ==========
+// ========== EXIBIÇÃO DA CHAMADA PRINCIPAL ==========
+
+/**
+ * Atualiza o display principal com os dados da chamada.
+ * Aplica animação de flash (pisca o fundo) por 5 segundos.
+ * @param {Object} data - { senha, sala, paciente }
+ */
 function updateMainCall(data) {
     const senhaEl = document.getElementById('tvSenha');
     const salaEl = document.getElementById('tvSala');
@@ -163,31 +238,88 @@ function updateMainCall(data) {
     salaEl.textContent = data.sala;
     nomeEl.textContent = data.paciente;
 
-    // Flash animation
+    // Animação de flash: remove e re-adiciona a classe para reiniciar
     box.classList.remove('alert-mode');
-    void box.offsetWidth;
+    void box.offsetWidth; // Force reflow para reiniciar a animação CSS
     box.classList.add('alert-mode');
 
+    // Remove a animação após 5 segundos
     setTimeout(() => {
         box.classList.remove('alert-mode');
     }, 5000);
 }
 
-function playAlert() {
+/**
+ * Toca o alerta sonoro (beep) e depois anuncia o paciente por voz.
+ * O beep toca em loop por ~1 segundo, depois é pausado e a voz fala.
+ * @param {string} paciente - Nome do paciente
+ * @param {string} sala - Nome da sala
+ */
+function playAlert(paciente, sala) {
     const audio = document.getElementById('audioAlert');
     if (audio) {
         audio.currentTime = 0;
+        audio.volume = 1;
         audio.loop = true;
         audio.play().catch(e => console.log('Autoplay bloqueado:', e));
+
+        // Para o beep após ~1 segundo e anuncia por voz
         setTimeout(() => {
             audio.loop = false;
             audio.pause();
             audio.currentTime = 0;
-        }, 2000);
+            if (paciente && sala) {
+                speakPatientCall(paciente, sala);
+            }
+        }, 985);
+    } else {
+        // Se não há elemento de áudio, fala diretamente
+        if (paciente && sala) {
+            speakPatientCall(paciente, sala);
+        }
     }
 }
 
-// ========== CAROUSEL ==========
+/**
+ * Anuncia a chamada do paciente usando síntese de voz em pt-BR.
+ * Exemplo: "Paciente João Silva, comparecer à Consultório 1"
+ * @param {string} paciente - Nome do paciente
+ * @param {string} sala - Nome da sala/consultório
+ */
+function speakPatientCall(paciente, sala) {
+    if (!window.speechSynthesis) {
+        console.warn('speechSynthesis não suportado neste navegador.');
+        return;
+    }
+
+    // Cancela qualquer fala em andamento
+    window.speechSynthesis.cancel();
+
+    const texto = `Paciente ${paciente}, comparecer à ${sala}`;
+    const utterance = new SpeechSynthesisUtterance(texto);
+    utterance.lang = 'pt-BR';
+    utterance.volume = 1;     // Volume máximo
+    utterance.rate = 0.95;    // Levemente mais lento para clareza
+    utterance.pitch = 1;      // Tom normal
+
+    // Tenta usar uma voz em pt-BR se disponível no sistema
+    const voices = window.speechSynthesis.getVoices();
+    const ptBrVoice = voices.find(v => v.lang === 'pt-BR')
+        || voices.find(v => v.lang.startsWith('pt'));
+    if (ptBrVoice) {
+        utterance.voice = ptBrVoice;
+    }
+
+    window.speechSynthesis.speak(utterance);
+}
+
+// ========== CARROSSEL DE SLIDES ==========
+
+/**
+ * Carrega os slides ativos do servidor e monta o carrossel.
+ * Suporta 3 tipos de slide: imagem, vídeo local e YouTube.
+ * Se não há slides, exibe uma mensagem padrão de boas-vindas.
+ */
 async function loadSlides() {
     try {
         const res = await fetch('/api/tv/slides');
@@ -197,6 +329,7 @@ async function loadSlides() {
 
         const container = document.getElementById('carouselContent');
 
+        // Se não há slides, exibe mensagem padrão
         if (slides.length === 0) {
             container.innerHTML = `
                 <div class="slide active">
@@ -210,27 +343,33 @@ async function loadSlides() {
             return;
         }
 
+        // Monta o HTML de cada slide
         container.innerHTML = slides.map((s, i) => {
             let content = '';
-            const isMuted = s.mudo ? true : false;
+            // Calcula o volume (compatibilidade: usa 'volume' ou fallback via 'mudo')
+            const volume = s.volume !== undefined && s.volume !== null ? s.volume : (s.mudo ? 0 : 100);
 
             if (s.tipo === 'youtube') {
+                // Slide do YouTube: incorpora via iframe
                 const videoId = extractYoutubeIdFromUrl(s.url_youtube);
-                const muteParam = isMuted ? 1 : 0;
+                const muteParam = volume === 0 ? 1 : 0;
                 content = `<iframe
                     src="https://www.youtube-nocookie.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=${muteParam}&controls=0&rel=0&loop=1&playlist=${videoId}"
                     title="YouTube video"
                     allow="autoplay; encrypted-media; fullscreen"
                     allowfullscreen></iframe>`;
             } else if (s.tipo === 'video') {
-                content = `<video src="${s.caminho}" ${isMuted ? 'muted' : ''} playsinline></video>`;
+                // Slide de vídeo local: usa tag <video>
+                content = `<video src="${s.caminho}" ${volume === 0 ? 'muted' : ''} playsinline></video>`;
             } else {
+                // Slide de imagem: usa tag <img>
                 content = `<img src="${s.caminho}" alt="Slide">`;
             }
 
-            return `<div class="slide ${i === 0 ? 'active' : ''}" data-type="${s.tipo}" data-id="${i}" data-muted="${isMuted}">${content}</div>`;
+            return `<div class="slide ${i === 0 ? 'active' : ''}" data-type="${s.tipo}" data-id="${i}" data-volume="${volume}">${content}</div>`;
         }).join('');
 
+        // Inicia a rotação automática do carrossel
         startCarousel();
 
     } catch (err) {
@@ -238,61 +377,93 @@ async function loadSlides() {
     }
 }
 
+/**
+ * Extrai o ID do vídeo de uma URL do YouTube.
+ * Suporta: watch?v=, youtu.be/, embed/, live/, shorts/
+ * @param {string} url - URL do YouTube
+ * @returns {string} ID do vídeo (11 caracteres)
+ */
 function extractYoutubeIdFromUrl(url) {
     const match = url.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/);
     return match ? match[1] : '';
 }
 
+/**
+ * Inicia o carrossel: exibe o primeiro slide e agenda o próximo.
+ */
 function startCarousel() {
     stopCarousel();
     if (currentSlides.length <= 1) {
         playCurrentSlide(0);
-        return;
+        return; // Só tem 1 slide, não precisa rotacionar
     }
     playCurrentSlide(0);
     scheduleNextSlide();
 }
 
+/**
+ * Para o carrossel (limpa o timer).
+ */
 function stopCarousel() {
     if (slideInterval) clearTimeout(slideInterval);
 }
 
+/**
+ * Avança para o próximo slide no carrossel.
+ * Pausa o vídeo do slide anterior e inicia o do próximo.
+ */
 function nextSlide() {
     const container = document.getElementById('carouselContent');
     const slides = container.querySelectorAll('.slide');
 
+    // Remove a classe 'active' do slide atual
     slides[currentSlideIndex].classList.remove('active');
 
+    // Pausa o vídeo do slide anterior (se houver)
     const prevVideo = slides[currentSlideIndex].querySelector('video');
     if (prevVideo) {
         prevVideo.pause();
         prevVideo.currentTime = 0;
     }
 
+    // Avança para o próximo slide (circular)
     currentSlideIndex = (currentSlideIndex + 1) % slides.length;
     slides[currentSlideIndex].classList.add('active');
 
+    // Reproduz o novo slide e agenda o próximo
     playCurrentSlide(currentSlideIndex);
     scheduleNextSlide();
 }
 
+/**
+ * Reproduz o slide no índice especificado (para vídeos locais).
+ * Configura o volume com base no data-volume do slide.
+ * @param {number} index - Índice do slide
+ */
 function playCurrentSlide(index) {
     const container = document.getElementById('carouselContent');
     const slide = container.querySelectorAll('.slide')[index];
     if (!slide) return;
     const type = slide.dataset.type;
-    const isMuted = slide.dataset.muted === 'true';
+    const volume = parseInt(slide.dataset.volume || '100');
 
     if (type === 'video') {
         const vid = slide.querySelector('video');
         if (vid) {
             vid.currentTime = 0;
-            vid.muted = isMuted;
+            vid.volume = volume / 100;        // Aplica o volume (0.0 a 1.0)
+            vid.muted = volume === 0;          // Muta se volume = 0
             vid.play().catch(e => console.log('Video autoplay fail:', e));
         }
     }
 }
 
+/**
+ * Agenda a transição para o próximo slide.
+ * Vídeos locais duram sua duração real (não o tempo configurado).
+ * YouTube fica no mínimo 30 segundos.
+ * Imagens usam o tempo configurado (padrão 5 segundos).
+ */
 function scheduleNextSlide() {
     const container = document.getElementById('carouselContent');
     const slide = container.querySelectorAll('.slide')[currentSlideIndex];
@@ -301,11 +472,13 @@ function scheduleNextSlide() {
     let time = slideDuration;
 
     if (type === 'video') {
+        // Vídeo local: usa a duração real do vídeo
         const vid = slide.querySelector('video');
         if (vid) {
             if (vid.duration && !isNaN(vid.duration)) {
                 setTimer(vid.duration * 1000);
             } else {
+                // Se a duração ainda não carregou, espera o metadata
                 vid.onloadedmetadata = () => {
                     setTimer(vid.duration * 1000);
                 };
@@ -315,12 +488,18 @@ function scheduleNextSlide() {
             setTimer(time);
         }
     } else if (type === 'youtube') {
+        // YouTube: mínimo 30 segundos
         setTimer(Math.max(time, 30000));
     } else {
+        // Imagem: usa o tempo configurado
         setTimer(time);
     }
 }
 
+/**
+ * Define o timer para avançar ao próximo slide após X milissegundos.
+ * @param {number} ms - Tempo em milissegundos
+ */
 function setTimer(ms) {
     if (slideInterval) clearTimeout(slideInterval);
     slideInterval = setTimeout(nextSlide, ms);

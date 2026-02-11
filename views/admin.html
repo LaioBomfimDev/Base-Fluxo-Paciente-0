@@ -30,17 +30,17 @@
                     <span class="nav-badge" id="badgeAguardando">0</span>
                 </button>
 
-                <div class="nav-section">Administração</div>
-                <button class="nav-item" data-section="dashboard">
+                <div class="nav-section" id="navSecAdmin">Administração</div>
+                <button class="nav-item nav-admin" data-section="dashboard">
                     <span class="nav-icon">📊</span> Dashboard
                 </button>
-                <button class="nav-item" data-section="salas">
+                <button class="nav-item nav-admin" data-section="salas">
                     <span class="nav-icon">🚪</span> Salas
                 </button>
-                <button class="nav-item" data-section="slides">
+                <button class="nav-item nav-admin" data-section="slides">
                     <span class="nav-icon">🖼️</span> Slides TV
                 </button>
-                <button class="nav-item" data-section="relatorios">
+                <button class="nav-item nav-admin" data-section="relatorios">
                     <span class="nav-icon">📈</span> Relatórios
                 </button>
             </nav>
@@ -96,7 +96,8 @@
                     <div class="header-actions">
                         <button class="btn btn-success" onclick="chamarProximo()">📢 Chamar Próximo</button>
                         <button class="btn btn-warning" onclick="rechamarUltimo()">🔄 Rechamar Último</button>
-                        <button class="btn btn-danger btn-sm" onclick="resetarSenhas()">🗑️ Resetar</button>
+                        <button class="btn btn-danger btn-sm" id="btnResetar" onclick="resetarSenhas()">🗑️
+                            Resetar</button>
                     </div>
                 </div>
 
@@ -191,8 +192,16 @@
                     <h1>🖼️ Slides da TV</h1>
                 </div>
 
-                <div class="card">
+                <div class="card" id="configClinicaCard">
                     <div class="card-body">
+                        <div class="form-group">
+                            <label><strong>🏥 Nome da Clínica (exibido na TV)</strong></label>
+                            <div style="display:flex;gap:12px;align-items:center">
+                                <input type="text" id="nomeClinicaInput" class="form-control"
+                                    placeholder="Ex: Clínica São Lucas" style="flex:1">
+                                <button class="btn btn-primary" onclick="salvarNomeClinica()">Salvar</button>
+                            </div>
+                        </div>
                         <div class="form-group">
                             <label><strong>📝 Mensagem do Rodapé da TV</strong></label>
                             <div style="display:flex;gap:12px;align-items:center">
@@ -232,11 +241,11 @@
                 <div class="page-header">
                     <h1>📈 Relatórios</h1>
                     <div class="header-actions">
-                        <button class="btn btn-success" onclick="exportCSV()">📥 Exportar CSV</button>
+                        <button class="btn btn-success" onclick="exportCSV()">📥 Exportar Excel</button>
                     </div>
                 </div>
 
-                <div class="filter-bar">
+                <div class="filter-bar" style="flex-wrap:wrap;gap:10px">
                     <input type="text" id="relBusca" class="form-control search-input"
                         placeholder="🔍 Buscar por nome ou senha..." oninput="loadRelatorio()">
                     <select id="relSala" class="form-control" style="width:auto;min-width:150px"
@@ -250,6 +259,22 @@
                         <option value="chamado">Chamado</option>
                         <option value="atendido">Atendido</option>
                     </select>
+                </div>
+                <div class="filter-bar" style="flex-wrap:wrap;gap:10px;margin-top:-8px">
+                    <label
+                        style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-right:-4px">De:</label>
+                    <input type="date" id="relDataInicio" class="form-control" style="width:auto"
+                        onchange="loadRelatorio()">
+                    <label
+                        style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-right:-4px">Até:</label>
+                    <input type="date" id="relDataFim" class="form-control" style="width:auto"
+                        onchange="loadRelatorio()">
+                    <div class="header-actions" style="gap:6px">
+                        <button class="btn btn-sm btn-primary" onclick="setRelPeriodo('hoje')">Hoje</button>
+                        <button class="btn btn-sm btn-outline" onclick="setRelPeriodo('semana')">Semana</button>
+                        <button class="btn btn-sm btn-outline" onclick="setRelPeriodo('mes')">Mês</button>
+                        <button class="btn btn-sm btn-outline" onclick="setRelPeriodo('todos')">Todos</button>
+                    </div>
                 </div>
 
                 <div class="card">

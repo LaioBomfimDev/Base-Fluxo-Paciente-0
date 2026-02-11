@@ -1,0 +1,52 @@
+[
+  {
+    "id": "TC001",
+    "title": "auth api login functionality",
+    "description": "Test the /api/auth/login endpoint to verify user login with valid and invalid credentials, ensuring proper authentication and session creation."
+  },
+  {
+    "id": "TC002",
+    "title": "auth api logout functionality",
+    "description": "Test the /api/auth/logout endpoint to verify that user sessions are properly terminated and logout is handled securely."
+  },
+  {
+    "id": "TC003",
+    "title": "auth api session check",
+    "description": "Test the /api/auth/check endpoint to verify that the session status is correctly reported for authenticated and unauthenticated users."
+  },
+  {
+    "id": "TC004",
+    "title": "pacientes api list patients with filters",
+    "description": "Test the GET /api/pacientes endpoint to verify that patients are listed correctly with various filter parameters applied."
+  },
+  {
+    "id": "TC005",
+    "title": "pacientes api create patient",
+    "description": "Test the POST /api/pacientes endpoint to verify that new patients can be created with valid data and appropriate validation errors are returned for invalid data."
+  },
+  {
+    "id": "TC006",
+    "title": "pacientes api delete patient",
+    "description": "Test the DELETE /api/pacientes/{id} endpoint to verify that patients can be deleted by id and proper error handling occurs for non-existent ids."
+  },
+  {
+    "id": "TC007",
+    "title": "pacientes api call next patient",
+    "description": "Test the POST /api/pacientes/chamar endpoint to verify that the next patient in the queue is called correctly and the call is transmitted in real-time to the reception."
+  },
+  {
+    "id": "TC008",
+    "title": "pacientes api reset daily queue",
+    "description": "Test the POST /api/pacientes/reset endpoint to verify that the daily queue reset works only for authorized Master/Coord users and resets the queue correctly."
+  },
+  {
+    "id": "TC009",
+    "title": "salas api create room with permissions",
+    "description": "Test the POST /api/salas endpoint to verify that rooms can be created only by authorized Master/Coord users and proper validation is enforced."
+  },
+  {
+    "id": "TC010",
+    "title": "slides api upload slide with permissions",
+    "description": "Test the POST /api/slides/upload endpoint to verify that slide uploads are allowed only for authorized Master/Coord users and that the upload process handles files correctly."
+  }
+]

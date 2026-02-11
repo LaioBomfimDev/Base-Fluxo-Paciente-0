@@ -4,6 +4,7 @@
 
 const socket = io();
 let currentSection = 'cadastro';
+let userRole = 'recepcao'; // Nível de acesso do usuário logado (master | coordenador | recepcao)
 
 // ========== INIT ==========
 document.addEventListener('DOMContentLoaded', () => {
@@ -28,8 +29,35 @@ async function checkAuth() {
             return;
         }
         document.getElementById('currentUser').textContent = data.username;
+        userRole = data.role || 'recepcao';
+        applyPermissions(userRole);
     } catch {
         window.location.href = '/login';
+    }
+}
+
+/**
+ * Aplica restrições de interface baseadas no nível de acesso do usuário.
+ * - recepcao: vê apenas Cadastro e Fila (sem botão Reset)
+ * - coordenador: vê tudo EXCETO nome da clínica e mensagem do rodapé
+ * - master: acesso total
+ */
+function applyPermissions(role) {
+    if (role === 'recepcao') {
+        // Esconde toda a seção de administração no menu lateral
+        const navSecAdmin = document.getElementById('navSecAdmin');
+        if (navSecAdmin) navSecAdmin.style.display = 'none';
+        document.querySelectorAll('.nav-admin').forEach(el => el.style.display = 'none');
+
+        // Esconde o botão de resetar senhas
+        const btnResetar = document.getElementById('btnResetar');
+        if (btnResetar) btnResetar.style.display = 'none';
+    }
+
+    if (role === 'coordenador') {
+        // Esconde apenas o card de nome da clínica e mensagem do rodapé
+        const configCard = document.getElementById('configClinicaCard');
+        if (configCard) configCard.style.display = 'none';
     }
 }
 
@@ -505,10 +533,16 @@ async function loadSlides() {
             }
 
             const isMedia = s.tipo === 'video' || s.tipo === 'youtube';
-            const muteBtn = isMedia ? `
-              <button class="btn btn-sm ${s.mudo ? 'btn-warning' : 'btn-outline'}" onclick="toggleMuteSlide(${s.id}, ${!s.mudo})">
-                ${s.mudo ? '🔇 Mudo' : '🔊 Som'}
-              </button>
+            const vol = s.volume !== undefined && s.volume !== null ? s.volume : (s.mudo ? 0 : 100);
+            const volumeControl = isMedia ? `
+              <div class="slide-volume" style="display:flex;align-items:center;gap:6px;margin-top:4px">
+                <span style="font-size:14px">${vol === 0 ? '🔇' : vol < 50 ? '🔉' : '🔊'}</span>
+                <input type="range" min="0" max="100" value="${vol}"
+                  style="width:80px;cursor:pointer;accent-color:var(--primary, #6366f1)"
+                  oninput="this.nextElementSibling.textContent=this.value+'%'"
+                  onchange="updateSlideVolume(${s.id}, this.value)">
+                <span style="font-size:12px;min-width:32px;color:var(--text-muted,#94a3b8)">${vol}%</span>
+              </div>
             ` : '';
 
             const isActive = s.ativo ? true : false;
@@ -523,9 +557,9 @@ async function loadSlides() {
           ${preview}
           <div class="slide-info">
             <span class="slide-name">${esc(s.nome_original || s.url_youtube || '')}</span>
+            ${volumeControl}
             <div class="slide-actions">
               ${toggleBtn}
-              ${muteBtn}
               <button class="btn btn-sm btn-danger" onclick="deleteSlide(${s.id})">Excluir</button>
             </div>
           </div>
@@ -608,17 +642,17 @@ async function deleteSlide(id) {
     }
 }
 
-async function toggleMuteSlide(id, mudo) {
+async function updateSlideVolume(id, volume) {
     try {
         await fetch(`/api/slides/${id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mudo })
+            body: JSON.stringify({ volume: parseInt(volume) })
         });
-        toast(mudo ? 'Slide mutado' : 'Som ativado', 'info');
+        toast(`Volume: ${volume}%`, 'info');
         loadSlides();
     } catch (err) {
-        toast('Erro ao alterar mudo', 'error');
+        toast('Erro ao alterar volume', 'error');
     }
 }
 
@@ -645,6 +679,10 @@ async function loadMensagemTv() {
         if (input && configs.mensagem_tv) {
             input.value = configs.mensagem_tv;
         }
+        const nomeInput = document.getElementById('nomeClinicaInput');
+        if (nomeInput && configs.nome_clinica) {
+            nomeInput.value = configs.nome_clinica;
+        }
     } catch (err) {
         console.error('Erro ao carregar mensagem TV:', err);
     }
@@ -667,17 +705,73 @@ async function salvarMensagemTv() {
     }
 }
 
+async function salvarNomeClinica() {
+    const nome = document.getElementById('nomeClinicaInput')?.value;
+    if (!nome) return toast('Digite o nome da clínica', 'error');
+
+    try {
+        await fetch('/api/configuracoes', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome_clinica: nome })
+        });
+        toast('Nome da clínica atualizado!', 'success');
+        socket.emit('atualizar-tv-config');
+    } catch (err) {
+        toast('Erro ao salvar nome da clínica', 'error');
+    }
+}
+
 // ========== RELATÓRIOS ==========
+function setRelPeriodo(periodo) {
+    const inicio = document.getElementById('relDataInicio');
+    const fim = document.getElementById('relDataFim');
+    const hoje = new Date();
+    const fmt = (d) => d.toISOString().split('T')[0];
+
+    switch (periodo) {
+        case 'hoje':
+            inicio.value = fmt(hoje);
+            fim.value = fmt(hoje);
+            break;
+        case 'semana': {
+            const seg = new Date(hoje);
+            seg.setDate(hoje.getDate() - hoje.getDay() + 1); // Monday
+            inicio.value = fmt(seg);
+            fim.value = fmt(hoje);
+            break;
+        }
+        case 'mes': {
+            const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+            inicio.value = fmt(primeiroDia);
+            fim.value = fmt(hoje);
+            break;
+        }
+        case 'todos':
+            inicio.value = '';
+            fim.value = '';
+            break;
+    }
+    loadRelatorio();
+}
+
 async function loadRelatorio() {
     try {
         const busca = document.getElementById('relBusca')?.value || '';
         const sala = document.getElementById('relSala')?.value || '';
         const status = document.getElementById('relStatus')?.value || 'todos';
+        const dataInicio = document.getElementById('relDataInicio')?.value || '';
+        const dataFim = document.getElementById('relDataFim')?.value || '';
 
         let url = '/api/pacientes?';
         if (busca) url += `busca=${encodeURIComponent(busca)}&`;
         if (sala) url += `sala_id=${sala}&`;
         if (status !== 'todos') url += `status=${status}&`;
+        if (dataInicio && dataFim) {
+            url += `data_inicio=${dataInicio}&data_fim=${dataFim}&`;
+        } else if (!dataInicio && !dataFim) {
+            // Default: today
+        }
 
         const res = await fetch(url);
         const pacientes = await res.json();
@@ -710,7 +804,19 @@ async function loadRelatorio() {
 }
 
 function exportCSV() {
-    window.open('/api/dashboard/export-csv', '_blank');
+    const dataInicio = document.getElementById('relDataInicio')?.value || '';
+    const dataFim = document.getElementById('relDataFim')?.value || '';
+    const status = document.getElementById('relStatus')?.value || 'todos';
+    const sala = document.getElementById('relSala')?.value || '';
+
+    let url = '/api/dashboard/export-csv?';
+    if (dataInicio && dataFim) {
+        url += `data_inicio=${dataInicio}&data_fim=${dataFim}&`;
+    }
+    if (status !== 'todos') url += `status=${status}&`;
+    if (sala) url += `sala_id=${sala}&`;
+
+    window.open(url, '_blank');
 }
 
 // ========== SOCKET.IO ==========

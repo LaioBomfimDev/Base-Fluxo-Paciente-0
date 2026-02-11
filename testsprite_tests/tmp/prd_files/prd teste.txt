@@ -1,0 +1,1 @@
+O sistema consiste em Controle de fluxo de pacientes, que sera rodado localmente e transmitido tela com senha para recpecao, quem controlora fluxo e cadastrar paciente sera a recepção, adm vai ter controle sobre isso e admMaster controle total, sistema devera rodar sem bugs e sem loops e seguro!

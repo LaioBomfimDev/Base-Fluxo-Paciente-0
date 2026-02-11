@@ -1,10 +1,25 @@
+/**
+ * ============================================
+ *  ROTAS DE SALAS — /api/salas
+ * ============================================
+ * 
+ * CRUD completo para salas/consultórios do sistema.
+ * Inclui contagem de pacientes aguardando por sala.
+ */
+
 const router = require('express').Router();
 const { getDb } = require('../database');
+const { requireRole } = require('../middleware/auth');
 
-// POST /api/salas
-router.post('/', (req, res) => {
+/**
+ * POST /api/salas
+ * Cria uma nova sala/consultório.
+ * Body: { nome: "Consultório 1", descricao: "Dr. João" }
+ */
+router.post('/', requireRole('master', 'coordenador'), (req, res) => {
     const { nome, descricao } = req.body;
 
+    // Validação: nome é obrigatório
     if (!nome) {
         return res.status(400).json({ error: 'Nome da sala é obrigatório.' });
     }
@@ -13,16 +28,20 @@ router.post('/', (req, res) => {
     const result = db.prepare('INSERT INTO salas (nome, descricao) VALUES (?, ?)')
         .run(nome.trim(), descricao || '');
 
+    // Retorna a sala criada com seu ID
     const sala = db.prepare('SELECT * FROM salas WHERE id = ?').get(result.lastInsertRowid);
     res.json({ success: true, sala });
 });
 
-// GET /api/salas
+/**
+ * GET /api/salas
+ * Lista todas as salas com a contagem de pacientes aguardando em cada uma.
+ */
 router.get('/', (req, res) => {
     const db = getDb();
     const salas = db.prepare('SELECT * FROM salas ORDER BY nome').all();
 
-    // Count waiting patients per room
+    // Conta quantos pacientes estão aguardando por sala (apenas do dia atual)
     const counts = db.prepare(`
     SELECT sala_id, COUNT(*) as aguardando
     FROM pacientes
@@ -31,9 +50,11 @@ router.get('/', (req, res) => {
     GROUP BY sala_id
   `).all();
 
+    // Converte para um mapa { sala_id: contagem }
     const countMap = {};
     counts.forEach(c => countMap[c.sala_id] = c.aguardando);
 
+    // Adiciona a contagem de aguardando em cada sala
     const salasComContagem = salas.map(s => ({
         ...s,
         aguardando: countMap[s.id] || 0
@@ -42,16 +63,22 @@ router.get('/', (req, res) => {
     res.json(salasComContagem);
 });
 
-// PUT /api/salas/:id
-router.put('/:id', (req, res) => {
+/**
+ * PUT /api/salas/:id
+ * Atualiza uma sala existente (nome, descrição, status ativa/inativa).
+ * Body: { nome: "Novo nome", descricao: "Nova desc", ativa: false }
+ */
+router.put('/:id', requireRole('master', 'coordenador'), (req, res) => {
     const { nome, descricao, ativa } = req.body;
     const db = getDb();
 
+    // Verifica se a sala existe
     const sala = db.prepare('SELECT * FROM salas WHERE id = ?').get(req.params.id);
     if (!sala) {
         return res.status(404).json({ error: 'Sala não encontrada.' });
     }
 
+    // Monta a query de atualização dinamicamente (apenas campos enviados)
     const updates = [];
     const params = [];
 
@@ -69,11 +96,14 @@ router.put('/:id', (req, res) => {
     res.json({ success: true });
 });
 
-// DELETE /api/salas/:id
-router.delete('/:id', (req, res) => {
+/**
+ * DELETE /api/salas/:id
+ * Exclui uma sala. Bloqueia exclusão se houver pacientes ativos nela.
+ */
+router.delete('/:id', requireRole('master', 'coordenador'), (req, res) => {
     const db = getDb();
 
-    // Check for active patients
+    // Verifica se há pacientes ativos (aguardando ou chamados) nesta sala
     const activePacientes = db.prepare(`
     SELECT COUNT(*) as count FROM pacientes
     WHERE sala_id = ? AND status IN ('aguardando', 'chamado')
@@ -85,6 +115,7 @@ router.delete('/:id', (req, res) => {
         });
     }
 
+    // Exclui a sala
     const result = db.prepare('DELETE FROM salas WHERE id = ?').run(req.params.id);
 
     if (result.changes === 0) {
